@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Mochi's Little Day · 小糯米的一天</title>
+<style>
+:root{
+  --purple:#8b6fd4;
+  --purple-soft:#b49be6;
+  --ink:#3a3046;
+  --ink-soft:#6f6479;
+  --cream:#fdf9f4;
+  --glass:rgba(255,255,255,.55);
+  --line:rgba(139,111,212,.22);
+  --shadow:0 12px 40px rgba(90,70,130,.12);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  color:var(--ink);background:var(--cream);
+  user-select:none;
+}
+#app{position:fixed;inset:0;overflow:hidden}
+
+/* ---------- 场景舞台：双层交叉淡入，避免白闪 ---------- */
+#stage{position:absolute;inset:0;cursor:pointer}
+.layer{
+  position:absolute;inset:0;opacity:0;transition:opacity .75s ease;
+  pointer-events:none;overflow:hidden;
+}
+.layer.active{opacity:1}
+.scene-bg{
+  position:absolute;inset:-4%;background-size:cover;background-position:var(--pos,center);
+  transform-origin:center;will-change:transform;
+  animation:kenburns var(--dur,9s) ease-in-out infinite alternate;
+}
+@keyframes kenburns{
+  from{transform:scale(1.02) translate(0,0)}
+  to{transform:scale(1.12) translate(-1.8%,-1.2%)}
+}
+.scene-veil{
+  position:absolute;inset:0;
+  background:linear-gradient(90deg,rgba(255,252,248,.94) 0%,rgba(255,252,248,.68) 30%,rgba(255,252,248,.06) 62%,transparent 100%);
+}
+.layer.side-right .scene-veil{
+  background:linear-gradient(270deg,rgba(255,252,248,.94) 0%,rgba(255,252,248,.68) 30%,rgba(255,252,248,.06) 62%,transparent 100%);
+}
+.layer.trans .scene-veil{
+  background:linear-gradient(90deg,rgba(255,252,248,.72) 0%,rgba(255,252,248,.32) 38%,transparent 68%);
+}
+.layer.trans.side-right .scene-veil{
+  background:linear-gradient(270deg,rgba(255,252,248,.72) 0%,rgba(255,252,248,.32) 38%,transparent 68%);
+}
+
+/* ---------- 文案区 ---------- */
+.copy-wrap{
+  position:absolute;top:50%;transform:translateY(-50%);
+  left:8%;width:min(46vw,640px);
+  transition:left .6s cubic-bezier(.4,0,.2,1),right .6s cubic-bezier(.4,0,.2,1);
+}
+.copy-wrap.side-left{left:8%;right:auto}
+.copy-wrap.side-right{left:auto;right:8%}
+.scene-label{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:12px;letter-spacing:.22em;color:var(--purple);font-weight:700;
+  margin-bottom:20px;text-transform:uppercase;
+}
+.scene-label::before{content:"";width:26px;height:2px;background:var(--purple);border-radius:2px}
+.scene-name{
+  font-size:clamp(32px,4.2vw,60px);line-height:1.28;font-weight:600;
+  letter-spacing:.01em;margin-bottom:20px;white-space:nowrap;
+  text-shadow:0 2px 20px rgba(255,255,255,.5);
+}
+.scene-copy{
+  font-size:clamp(14px,1.35vw,18px);line-height:1.9;color:var(--ink-soft);
+  max-width:420px;letter-spacing:.02em;
+}
+.layer.trans .scene-name{font-size:clamp(22px,2.6vw,34px);font-weight:500;opacity:.9}
+.layer.trans .scene-copy{font-size:14px;opacity:.75}
+
+/* ---------- 顶部 chrome ---------- */
+.topbar{
+  position:absolute;top:0;left:0;right:0;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:26px 40px;
+  background:linear-gradient(180deg,rgba(255,252,248,.7),transparent);
+}
+.brand{
+  font-family:Georgia,"Times New Roman",serif;font-style:italic;
+  font-size:21px;color:var(--ink);letter-spacing:.01em;
+}
+.brand b{color:var(--purple);font-weight:400}
+.nav{display:flex;gap:6px;align-items:center}
+.nav-item{
+  font-size:13px;color:var(--ink-soft);padding:8px 13px;border-radius:20px;
+  cursor:pointer;transition:all .25s;white-space:nowrap;position:relative;
+}
+.nav-item:hover{color:var(--purple);background:rgba(255,255,255,.5)}
+.nav-item.on{color:#fff;background:var(--purple);box-shadow:0 6px 18px rgba(139,111,212,.28)}
+.replay{
+  display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-soft);
+  background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.8);box-shadow:var(--shadow);
+  padding:9px 16px;border-radius:22px;cursor:pointer;transition:all .25s;
+}
+.replay:hover{color:var(--purple);transform:translateY(-1px)}
+.replay svg{width:14px;height:14px;fill:currentColor}
+
+/* ---------- 左下状态条 ---------- */
+.statusbar{
+  position:absolute;left:40px;bottom:118px;z-index:20;
+  display:flex;align-items:center;gap:14px;
+  padding:12px 18px;border-radius:30px;
+  background:rgba(255,255,255,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.85);box-shadow:var(--shadow);
+}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--purple);box-shadow:0 0 0 5px rgba(139,111,212,.14)}
+.status-item{font-size:12px;color:var(--ink-soft);white-space:nowrap}
+.status-item b{color:var(--purple);font-size:14px;margin-left:5px;font-variant-numeric:tabular-nums}
+.status-sep{width:1px;height:14px;background:var(--line)}
+
+/* ---------- 底部时间轴 ---------- */
+.timeline{
+  position:absolute;left:0;right:0;bottom:0;z-index:20;
+  padding:22px 40px 30px;
+  background:linear-gradient(0deg,rgba(255,252,248,.92),rgba(255,252,248,.5) 65%,transparent);
+}
+.track{position:relative;display:flex;align-items:flex-start;justify-content:center;gap:0;max-width:1000px;margin:0 auto}
+.track::before{
+  content:"";position:absolute;left:6%;right:6%;top:11px;height:2px;
+  background:linear-gradient(90deg,transparent,var(--line) 8%,var(--line) 92%,transparent);
+}
+.node{
+  position:relative;flex:1;display:flex;flex-direction:column;align-items:center;
+  cursor:pointer;min-width:0;
+}
+.node-dot{
+  position:relative;width:24px;height:24px;display:grid;place-items:center;
+  margin-bottom:12px;
+}
+.node-dot .core{
+  width:9px;height:9px;border-radius:50%;background:#fff;
+  border:2px solid var(--purple-soft);transition:all .35s;z-index:2;
+}
+.node.main .node-dot .core{width:12px;height:12px;border-color:var(--purple)}
+.node.on .node-dot .core{
+  background:var(--purple);border-color:var(--purple);
+  box-shadow:0 0 0 5px rgba(139,111,212,.16);
+}
+.node .prog{position:absolute;inset:0;width:24px;height:24px;transform:rotate(-90deg);opacity:0;transition:opacity .3s}
+.node.on .prog{opacity:1}
+.prog circle{fill:none;stroke-width:2.5}
+.prog .pg-track{stroke:rgba(139,111,212,.14)}
+.prog .pg-fill{stroke:var(--purple);stroke-linecap:round;stroke-dasharray:56.55;stroke-dashoffset:56.55}
+.node-label{
+  font-size:12px;color:var(--ink-soft);transition:color .3s,font-weight .3s;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+}
+.node.main .node-label{font-weight:600}
+.node.on .node-label{color:var(--purple);font-weight:700}
+.node-num{font-size:10px;color:#b9aec6;margin-top:3px;font-variant-numeric:tabular-nums}
+
+/* ---------- 滚动提示 & 计数 ---------- */
+.scroll-hint{
+  position:absolute;right:40px;bottom:150px;z-index:20;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  font-size:11px;letter-spacing:.14em;color:var(--ink-soft);opacity:.75;
+  transition:opacity .4s;
+}
+.scroll-hint .mouse{
+  width:20px;height:32px;border:1.5px solid var(--purple-soft);border-radius:11px;
+  position:relative;
+}
+.scroll-hint .mouse::after{
+  content:"";position:absolute;left:50%;top:6px;width:3px;height:7px;border-radius:2px;
+  background:var(--purple);transform:translateX(-50%);animation:wheel 1.6s ease-in-out infinite;
+}
+@keyframes wheel{0%{opacity:0;transform:translate(-50%,0)}40%{opacity:1}100%{opacity:0;transform:translate(-50%,10px)}}
+.counter{
+  position:absolute;right:40px;top:50%;transform:translateY(-50%);z-index:20;
+  font-family:Georgia,serif;font-size:13px;color:var(--ink-soft);letter-spacing:.1em;
+  writing-mode:vertical-rl;
+}
+.counter b{color:var(--purple);font-size:17px}
+
+/* ---------- 彩蛋粒子 ---------- */
+.egg{
+  position:absolute;z-index:15;pointer-events:none;font-size:24px;
+  transform:translate(-50%,-50%);
+  animation:eggFloat 1s cubic-bezier(.2,.7,.3,1) forwards;
+}
+@keyframes eggFloat{
+  0%{opacity:0;transform:translate(-50%,-40%) scale(.4)}
+  22%{opacity:1;transform:translate(-50%,-70%) scale(1.15)}
+  100%{opacity:0;transform:translate(-50%,-170%) scale(.85)}
+}
+.egg.sticker{
+  background:#fff;border:1.5px solid var(--purple);border-radius:14px;
+  padding:6px 12px;font-size:12px;font-weight:700;color:var(--purple);
+  box-shadow:0 6px 16px rgba(139,111,212,.2);white-space:nowrap;
+}
+.egg.ripple{
+  width:36px;height:36px;border:3px solid var(--purple-soft);border-radius:50%;
+  background:transparent;animation:ripple 1s ease-out forwards;
+}
+@keyframes ripple{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}
+  35%{opacity:1}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(2.6)}
+}
+
+/* ---------- 响应式 ---------- */
+@media(max-width:900px){
+  .topbar{padding:18px 20px}
+  .brand{font-size:17px}
+  .nav{display:none}
+  .copy-wrap,.copy-wrap.side-left,.copy-wrap.side-right{left:6%;right:6%;width:auto;top:44%}
+  .scene-name{font-size:clamp(28px,7vw,44px);white-space:normal}
+  .scene-copy{font-size:13px}
+  .statusbar{left:20px;bottom:112px;padding:9px 14px;gap:9px}
+  .status-item{font-size:11px}
+  .timeline{padding:16px 14px 22px;overflow-x:auto}
+  .track{min-width:660px}
+  .node-label{font-size:11px}
+  .scroll-hint{right:20px;bottom:130px}
+  .counter{display:none}
+}
+@media(max-width:520px){
+  .brand{font-size:15px}
+  .replay{padding:7px 12px;font-size:12px}
+  .scene-label{font-size:10px;margin-bottom:12px}
+  .scene-name{font-size:27px}
+  .scene-copy{font-size:12px;line-height:1.7}
+  .statusbar{bottom:100px}
+  .scroll-hint{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage" aria-label="猫咪场景，点击可互动">
+    <div class="layer" id="layerA"></div>
+    <div class="layer" id="layerB"></div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">Mochi's <b>Little Day</b></div>
+    <nav class="nav" id="nav"></nav>
+    <button class="replay" id="replay" title="从头播放">
+      <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>
+      重播
+    </button>
+  </header>
+
+  <div class="statusbar" id="statusbar"></div>
+
+  <div class="scroll-hint" id="scrollHint">
+    <div>向下滚动</div>
+    <div class="mouse"></div>
+  </div>
+
+  <div class="counter"><b id="curNum">01</b> / 11</div>
+
+  <footer class="timeline">
+    <div class="track" id="track"></div>
+  </footer>
+</div>
+
+<script>
+/* ============ 场景配置：01/03/05/07/09/11 主场景，02/04/06/08/10 过渡 ============ */
+const SCENES = [
+  {n:'01',type:'main',label:'上线',name:'小糯米，准备营业',copy:'伸个懒腰，把今天的第一缕阳光收进口袋。',side:'right',img:'assets/cat-main.jpg',pos:'center 42%',tone:'#f3e2cf',egg:'star',status:[['可爱电量',88],['困意值',18]]},
+  {n:'02',type:'trans',label:'毛线球',name:'毛线球警报响起',copy:'前方两米处，发现彩色毛线球一枚。',side:'right',img:'assets/cat-purple.jpg',pos:'center',tone:'#e6d7f0',egg:null,status:[['好奇心',76],['玩心值',70]]},
+  {n:'03',type:'main',label:'玩耍',name:'目标，毛线球',copy:'爪爪就位，尾尖轻摆，一场小型战役即将开始。',side:'left',img:'assets/cat-ball.jpg',pos:'center',tone:'#d6ecdc',egg:'yarn',status:[['玩心值',96],['可爱电量',82]]},
+  {n:'04',type:'trans',label:'转身',name:'转身也要有仪式感',copy:'优雅地转过来，镜头刚好捕捉到这一秒。',side:'left',img:'assets/cat-purple.jpg',pos:'center',tone:'#e6d7f0',egg:null,status:[['好奇心',81],['玩心值',74]]},
+  {n:'05',type:'main',label:'可爱',name:'爪爪清洁，顺便营业',copy:'一边洗脸一边偷看镜头，被发现了也不慌。',side:'right',img:'assets/cat-paw.jpg',pos:'center',tone:'#f4e6d6',egg:'heart',status:[['可爱电量',95],['好奇心',58]]},
+  {n:'06',type:'trans',label:'纸箱入口',name:'纸箱入口出现',copy:'一个空的纸箱，是今天最重要的发现。',side:'right',img:'assets/cat-main.jpg',pos:'center 42%',tone:'#f3e2cf',egg:null,status:[['好奇心',90],['玩心值',68]]},
+  {n:'07',type:'main',label:'纸箱',name:'纸箱宇宙已开启',copy:'小小的纸箱里，装着整个秘密基地。',side:'left',img:'assets/cat-box.jpg',pos:'center',tone:'#cfe4f6',egg:'sticker',status:[['好奇心',98],['领地值',88]]},
+  {n:'08',type:'trans',label:'慢步',name:'从容慢步登场',copy:'不急不躁，每一步都踩在自己的节奏上。',side:'right',img:'assets/cat-sit.jpg',pos:'center',tone:'#dfeadd',egg:null,status:[['好奇心',72],['困意值',32]]},
+  {n:'09',type:'main',label:'哈欠',name:'哈欠正在加载',copy:'眼皮开始变重，今日营业进入倒计时。',side:'right',img:'assets/cat-sit.jpg',pos:'center',tone:'#dfeadd',egg:'zZ',status:[['困意值',78],['玩心值',41]]},
+  {n:'10',type:'trans',label:'终占',name:'今日终占已确认',copy:'找到最舒服的角落，宣布此地归我所有。',side:'left',img:'assets/cat-sleep.jpg',pos:'center',tone:'#e2d6ef',egg:null,status:[['困意值',92],['睡觉值',65]]},
+  {n:'11',type:'main',label:'睡觉',name:'今日营业结束',copy:'晚安，把世界调成静音，梦境马上开始。',side:'left',img:'assets/cat-sleep.jpg',pos:'center',tone:'#e2d6ef',egg:'star',status:[['睡觉值',100],['困意值',100]]}
+];
+
+const MAIN_DUR = 8500;   // 主场景循环时长
+const TRANS_DUR = 3400;  // 过渡片段时长
+const R = 9, CIRC = 2 * Math.PI * R;
+
+const layers = [document.getElementById('layerA'), document.getElementById('layerB')];
+const navEl = document.getElementById('nav');
+const trackEl = document.getElementById('track');
+const statusEl = document.getElementById('statusbar');
+const stage = document.getElementById('stage');
+const hint = document.getElementById('scrollHint');
+const curNum = document.getElementById('curNum');
+
+let active = 0;
+let index = 0;
+let startedAt = performance.now(); // 当前场景开始时间，用时间戳计算进度
+let progress = 0;
+let flipped = false;
+let locked = false;
+let paused = false;
+let pauseAt = 0;
+let lastStatusTick = 0;
+
+/* 预加载素材，避免切换时露出背景 */
+SCENES.forEach(s => { const im = new Image(); im.src = s.img; });
+
+/* ---------- 初始化导航（仅主场景） ---------- */
+SCENES.forEach((s, i) => {
+  if (s.type !== 'main') return;
+  const el = document.createElement('div');
+  el.className = 'nav-item';
+  el.textContent = s.label;
+  el.dataset.i = i;
+  el.addEventListener('click', e => { e.stopPropagation(); goTo(i); });
+  navEl.appendChild(el);
+});
+
+/* ---------- 初始化时间轴（全部 11 个节点） ---------- */
+SCENES.forEach((s, i) => {
+  const el = document.createElement('div');
+  el.className = 'node ' + s.type;
+  el.dataset.i = i;
+  el.innerHTML =
+    '<div class="node-dot">' +
+      '<svg class="prog" viewBox="0 0 24 24">' +
+        '<circle class="pg-track" cx="12" cy="12" r="' + R + '"/>' +
+        '<circle class="pg-fill" cx="12" cy="12" r="' + R + '"/></svg>' +
+      '<span class="core"></span>' +
+    '</div>' +
+    '<div class="node-label">' + s.label + '</div>' +
+    '<div class="node-num">' + s.n + '</div>';
+  el.addEventListener('click', e => { e.stopPropagation(); goTo(i); });
+  trackEl.appendChild(el);
+});
+
+const navItems = [...navEl.children];
+const nodes = [...trackEl.children];
+
+/* ---------- 渲染场景到图层 ---------- */
+function setupLayer(s, layer) {
+  layer.className = 'layer ' + s.type + ' side-' + (flipped ? flipSide(s.side) : s.side);
+  layer.style.setProperty('--pos', s.pos);
+  layer.style.setProperty('--dur', (s.type === 'main' ? MAIN_DUR : TRANS_DUR) / 1000 + 's');
+  layer.innerHTML =
+    '<div class="scene-bg" style="background-image:url(' + s.img + ')"></div>' +
+    '<div class="scene-veil"></div>' +
+    '<div class="copy-wrap side-' + (flipped ? flipSide(s.side) : s.side) + '">' +
+      '<span class="scene-label">' + (s.type === 'trans' ? '片段 ' + s.n : s.label + ' · ' + s.n) + '</span>' +
+      '<h1 class="scene-name">' + s.name + '</h1>' +
+      '<p class="scene-copy">' + s.copy + '</p>' +
+    '</div>';
+  // 重启 Ken Burns 动画
+  const bg = layer.querySelector('.scene-bg');
+  bg.style.animation = 'none';
+  void bg.offsetWidth;
+  bg.style.animation = '';
+}
+function flipSide(side) { return side === 'left' ? 'right' : 'left'; }
+
+/* ---------- 更新 chrome ---------- */
+function updateChrome() {
+  const s = SCENES[index];
+  navItems.forEach(el => el.classList.toggle('on', +el.dataset.i === index));
+  nodes.forEach(el => el.classList.toggle('on', +el.dataset.i === index));
+  curNum.textContent = s.n;
+  hint.style.opacity = s.type === 'main' && index === 0 ? '.75' : '0';
+  renderStatus();
+}
+function renderStatus() {
+  const s = SCENES[index];
+  // 数值随播放时间轻微变化
+  statusEl.innerHTML =
+    '<span class="status-dot"></span>' +
+    s.status.map((kv, i) =>
+      (i ? '<span class="status-sep"></span>' : '') +
+      '<span class="status-item">' + kv[0] + '<b>' + Math.max(0, Math.min(100, kv[1] + Math.round(Math.sin(progress * Math.PI * 2) * 3))) + '%</b></span>'
+    ).join('');
+}
+
+/* ---------- 场景切换 ---------- */
+function goTo(i, instant) {
+  index = (i + SCENES.length) % SCENES.length;
+  startedAt = performance.now();
+  progress = 0;
+  flipped = false;
+  const next = 1 - active;
+  setupLayer(SCENES[index], layers[next]);
+  // 首屏无需淡入，直接呈现；场景切换才用交叉淡入避免白闪
+  if (instant) layers[next].style.transition = 'none';
+  layers[next].classList.add('active');
+  layers[active].classList.remove('active');
+  if (instant) {
+    void layers[next].offsetWidth;
+    layers[next].style.transition = '';
+  }
+  active = next;
+  updateChrome();
+  updateProgressUI();
+}
+
+/* ---------- 进度 UI ---------- */
+function updateProgressUI() {
+  const node = nodes[index];
+  if (!node) return;
+  const fill = node.querySelector('.pg-fill');
+  fill.style.strokeDashoffset = (CIRC * (1 - progress)).toFixed(2);
+}
+
+/* ---------- 主循环 ---------- */
+function tick() {
+  const now = performance.now();
+  if (!paused) {
+    const s = SCENES[index];
+    const dur = s.type === 'main' ? MAIN_DUR : TRANS_DUR;
+    progress = Math.min(1, (now - startedAt) / dur);
+
+    if (s.type === 'trans') {
+      // 过渡片段按播放进度动态换边，模拟猫咪移动
+      const shouldFlip = progress > 0.5;
+      if (shouldFlip !== flipped) {
+        flipped = shouldFlip;
+        const layer = layers[active];
+        const side = flipped ? flipSide(s.side) : s.side;
+        layer.classList.remove('side-left', 'side-right');
+        layer.classList.add('side-' + side);
+        const copy = layer.querySelector('.copy-wrap');
+        if (copy) {
+          copy.classList.remove('side-left', 'side-right');
+          copy.classList.add('side-' + side);
+        }
+      }
+      if (progress >= 1) goTo(index + 2); // 过渡结束 → 下一主场景
+    } else if (progress >= 1) {
+      // 主场景循环播放
+      startedAt = now;
+      progress = 0;
+      const bg = layers[active].querySelector('.scene-bg');
+      if (bg) { bg.style.animation = 'none'; void bg.offsetWidth; bg.style.animation = ''; }
+    }
+    updateProgressUI();
+    // 状态数值随进度刷新（节流）
+    if (now - lastStatusTick > 220) { renderStatus(); lastStatusTick = now; }
+  }
+}
+setInterval(tick, 50);
+
+/* ---------- 滚动：触发片段切换，不做高频 scrub ---------- */
+function nextScene() {
+  if (locked) return;
+  if (SCENES[index].type === 'trans') return; // 过渡期间忽略滚动，避免跳段
+  locked = true;
+  setTimeout(() => { locked = false; }, 1100);
+  goTo(index + 1); // 主场景 → 过渡片段
+}
+window.addEventListener('wheel', e => {
+  if (Math.abs(e.deltaY) < 12) return;
+  if (e.deltaY > 0) nextScene();
+  else goTo(index === 0 ? SCENES.length - 1 : index - 1);
+}, {passive:true});
+
+let touchY = null;
+stage.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, {passive:true});
+stage.addEventListener('touchend', e => {
+  if (touchY === null) return;
+  const dy = touchY - e.changedTouches[0].clientY;
+  if (Math.abs(dy) > 45) { dy > 0 ? nextScene() : goTo(index === 0 ? SCENES.length - 1 : index - 1); }
+  touchY = null;
+}, {passive:true});
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') nextScene();
+  if (e.key === 'ArrowUp' || e.key === 'PageUp') goTo(index === 0 ? SCENES.length - 1 : index - 1);
+  if (e.key === 'r' || e.key === 'R') goTo(0);
+});
+
+/* ---------- 彩蛋：仅主场景触发，1 秒后自动消失 ---------- */
+const EGGS = {
+  star:    {text:'✦ ✧ ✦ ✧', cls:''},
+  yarn:    {text:'', cls:'ripple'},
+  heart:   {text:'♥', cls:''},
+  sticker: {text:'秘密基地 +1', cls:'sticker'},
+  zZ:      {text:'z Z z', cls:''}
+};
+stage.addEventListener('click', e => {
+  const s = SCENES[index];
+  if (s.type !== 'main' || !s.egg) return;
+  const cfg = EGGS[s.egg];
+  const rect = stage.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const count = cfg.cls === 'ripple' ? 2 : 6;
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement('div');
+    el.className = 'egg ' + cfg.cls;
+    el.textContent = cfg.cls === 'ripple' ? '' : cfg.text;
+    el.style.left = (x + (Math.random() - .5) * 130) + 'px';
+    el.style.top = (y + (Math.random() - .5) * 70) + 'px';
+    if (cfg.cls !== 'ripple') {
+      el.style.fontSize = (16 + Math.random() * 14) + 'px';
+      el.style.color = 'var(--purple)';
+      el.style.animationDelay = (i * 0.045) + 's';
+    }
+    stage.appendChild(el);
+    setTimeout(() => el.remove(), 1400);
+  }
+});
+
+document.getElementById('replay').addEventListener('click', e => { e.stopPropagation(); goTo(0); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    paused = true;
+    pauseAt = performance.now();
+  } else if (paused) {
+    paused = false;
+    startedAt += performance.now() - pauseAt; // 补偿后台停留时间
+  }
+});
+
+/* ---------- 启动 ---------- */
+goTo(0, true);
+tick();
+</script>
+</body>
+</html>
